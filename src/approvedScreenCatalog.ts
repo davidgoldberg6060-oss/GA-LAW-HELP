@@ -21,33 +21,53 @@ export type ScreenId =
   | "dark"
   | "settings"
   | "feedback"
-  | "logout";
+  | "logout"
+  // Dec 16 redesign preview (Option B): task-first home and one menu.
+  | "mycase"
+  | "loved"
+  | "funny"
+  | "police"
+  | "delete";
 
 export type ScreenItem = { id: ScreenId; label: string; hint: string; requiresSignIn: boolean };
 
+/** Option B home: five situations, written for the person reading (often a family member or friend helping someone). */
+export type Situation = { id: "custody" | "court" | "civil" | "loved" | "question"; label: string; hint: string };
+export const SITUATIONS: Situation[] = [
+  { id: "custody", label: "Someone was arrested or is in jail", hint: "Bond, first court date, and what family can do now" },
+  { id: "court", label: "A court date is coming up", hint: "What to bring, what to expect, and how to prepare" },
+  { id: "civil", label: "Eviction, debt or another money problem", hint: "Deadlines to answer and low-cost ways to respond" },
+  { id: "loved", label: "Helping a loved one in custody", hint: "Find them, visits, calls, mail and money – official links" },
+  { id: "question", label: "I just have a question", hint: "Ask in your own words and get Georgia legal information" },
+];
+
+/** Kept for older imports: the tools the menu lists (the home no longer repeats them as tiles). */
 export const homeTiles: ScreenItem[] = [
-  { id: "cases", label: "My Cases", hint: "Track and manage", requiresSignIn: true },
-  { id: "ai", label: "AI Help", hint: "Ask legal questions", requiresSignIn: false },
-  { id: "tools", label: "Legal Tools", hint: "Official rules indexes", requiresSignIn: false },
+  { id: "mycase", label: "My Case (step by step)", hint: "Next steps, deadlines and the laws for a case stage", requiresSignIn: false },
+  { id: "ai", label: "Ask a question", hint: "AI Help with Georgia legal information", requiresSignIn: false },
+  { id: "loved", label: "Help a loved one in custody", hint: "Locator, visits, calls, mail and money", requiresSignIn: false },
+  { id: "prep", label: "Courtroom prep", hint: "Day before and day of court", requiresSignIn: false },
+  { id: "paper", label: "Paper reader", hint: "Photograph a court paper or order", requiresSignIn: false },
+  { id: "defenders", label: "Public Defenders", hint: "Offices and how to check a lawyer", requiresSignIn: false },
+  { id: "pd", label: "Problem with a public defender?", hint: "When to act, letters, and motions", requiresSignIn: false },
   { id: "laws", label: "Georgia Laws", hint: "Statutes and cases", requiresSignIn: false },
   { id: "court", label: "Court Info", hint: "Courts and procedure", requiresSignIn: false },
   { id: "forms", label: "Legal Forms", hint: "Criminal, civil, family", requiresSignIn: false },
-  { id: "analysis", label: "Case Analysis", hint: "Upload stays private", requiresSignIn: true },
-  { id: "defenders", label: "Public Defenders", hint: "Offices and how to check a lawyer", requiresSignIn: false },
-  { id: "pd", label: "Problem with my public defender?", hint: "When to act, letters, and motions", requiresSignIn: false },
-  { id: "prep", label: "Courtroom prep", hint: "Day before and day of court", requiresSignIn: false },
-  { id: "paper", label: "Paper reader", hint: "Photograph a citation or order", requiresSignIn: false },
-  { id: "rights", label: "Know Your Rights", hint: "Guest rights help", requiresSignIn: false },
-  { id: "resources", label: "Resources", hint: "Help and support", requiresSignIn: false },
+  { id: "rights", label: "Know Your Rights", hint: "Police encounters in plain language", requiresSignIn: false },
+  { id: "police", label: "Talk to police safely", hint: "Encounter safety mode and recordings", requiresSignIn: false },
+  { id: "resources", label: "Resources", hint: "Legal aid and Citizen Help", requiresSignIn: false },
+  { id: "cases", label: "My saved cases", hint: "Private case workspace and documents", requiresSignIn: true },
 ];
 
+/** The one menu. Funny & Weird Laws lives here now, not on the home screen. */
 export const drawerItems: ScreenItem[] = [
-  { id: "home", label: "Home", hint: "Dashboard", requiresSignIn: false },
+  { id: "home", label: "Home", hint: "What's happening?", requiresSignIn: false },
   ...homeTiles,
   { id: "emergency", label: "Emergency Help", hint: "Call 911 for danger", requiresSignIn: false },
-  { id: "dark", label: "Dark Mode", hint: "Navy and gold", requiresSignIn: false },
-  { id: "settings", label: "Settings", hint: "Account and notices", requiresSignIn: false },
+  { id: "funny", label: "Funny & Weird Laws", hint: "Real Georgia laws that sound made up", requiresSignIn: false },
+  { id: "settings", label: "Settings", hint: "Language, voice and display", requiresSignIn: false },
   { id: "feedback", label: "Send feedback", hint: "Help us improve the app", requiresSignIn: false },
+  { id: "delete", label: "Delete my data", hint: "Remove what the app saved", requiresSignIn: false },
   { id: "logout", label: "Log Out", hint: "End this session", requiresSignIn: false },
 ];
 

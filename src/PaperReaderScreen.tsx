@@ -201,12 +201,12 @@ export default function PaperReaderScreen({ lang = getLang(), readPaper, transla
           </div>
           {result?.defense_plan?.answer && (
             <div className="paperPlan">
-              <p className="ansPlan">Your Defense Plan</p>
-              <p className="muted">A defense plan was built from this paper. Open it below or tap Build my defense to rebuild it.</p>
+              <p className="ansPlan">Case Plan</p>
+              <p className="muted">A case plan was built from this paper. Open it below or tap Build a case plan to rebuild it.</p>
               <details>
-                <summary>Show the defense plan</summary>
+                <summary>Show the case plan</summary>
                 <pre className="planPre">{result.defense_plan.answer}</pre>
-                <button type="button" className="ansMaker" onClick={() => downloadPdf("Your Defense Plan", result.defense_plan?.answer || "", t("notice", lang))}>{t("sharePdf", lang)}</button>
+                <button type="button" className="ansMaker" onClick={() => downloadPdf("Case Plan", result.defense_plan?.answer || "", t("notice", lang))}>{t("sharePdf", lang)}</button>
               </details>
             </div>
           )}

@@ -88,6 +88,8 @@ def test_gemini_empty_response_raises(monkeypatch):
 
 
 def test_gemini_429_falls_back_to_openai(monkeypatch):
+    # Paid fallbacks (OpenAI / xAI) only run when explicitly allowed; the app defaults to free models only.
+    monkeypatch.setenv("AI_ALLOW_PAID_FALLBACK", "1")
     monkeypatch.setenv("GEMINI_API_KEY", "g-test")
     monkeypatch.setenv("OPENAI_API_KEY", "o-test")
     calls = []

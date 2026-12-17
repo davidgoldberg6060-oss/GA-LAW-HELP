@@ -16,10 +16,20 @@ from zoneinfo import ZoneInfo
 logger = logging.getLogger(__name__)
 
 # All "Free of charge" on the Gemini API Free Tier per ai.google.dev/gemini-api/docs/pricing (checked 2026-11-01).
-DEFAULT_CHAT_CHAIN = ("gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite,gemini-3.5-flash,"
-                      "gemini-3.6-flash,gemini-3-flash-preview,gemini-2.5-flash,gemini-3.8-flash")
-DEFAULT_CHECK_CHAIN = ("gemini-3.8-flash,gemini-3.5-flash,gemini-3.6-flash,gemini-2.5-pro,gemini-3-flash-preview,"
-                       "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite")
+DEFAULT_CHAT_CHAIN = ("gemini-3.5-flash-lite,gemini-3-flash-preview,gemini-3.1-flash-lite,gemini-3.5-flash,"
+                      "gemini-3.6-flash,gemini-3.8-flash")
+# Free OpenAI-compatible providers that run BEFORE the Gemini chain (comma list of provider names, in order). On Dec 16 the
+# checks spent 35-37 s waiting on timing-out Gemini models before Groq's free models answered; Groq now goes first.
+# Set AI_PRIORITY_PROVIDERS="" to restore Gemini-first.
+DEFAULT_PRIORITY_PROVIDERS = "groq"
+
+
+def priority_providers() -> list[str]:
+    return _split(os.getenv("AI_PRIORITY_PROVIDERS", DEFAULT_PRIORITY_PROVIDERS))
+# Dec 16 redesign preview: the models that answered the startup probe go first; models that timed out go later, and the
+# models that returned 404 (gemini-2.5-pro, gemini-2.5-flash, gemini-2.5-flash-lite) are no longer in the defaults.
+DEFAULT_CHECK_CHAIN = ("gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.5-flash,gemini-3.6-flash,"
+                       "gemini-3.8-flash")
 SHORT_COOLDOWN_SECONDS = float(os.getenv("AI_MODEL_COOLDOWN_SECONDS", "60"))
 UNAVAILABLE_COOLDOWN_SECONDS = 6 * 3600
 PACIFIC = ZoneInfo("America/Los_Angeles")

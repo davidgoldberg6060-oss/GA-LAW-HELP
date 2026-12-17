@@ -169,3 +169,29 @@ html[data-theme="light"] .ansAsk{color:#0b5cad}
 .pdTemplate{white-space:pre-wrap;overflow-wrap:anywhere;background:#021423;border:1px solid #1d3f58;border-radius:10px;padding:.7rem .8rem;color:#eef5fb;font:inherit;font-size:.86rem;line-height:1.45;margin:.4rem 0}
 .pdOfficeCard a,.citizenHelpLinks a{color:#3cbeff;margin-right:.6rem}
 a.ansBuild,a.ansMaker{display:inline-block;text-decoration:none;padding:.45rem .8rem}
+
+/* Dec 16 redesign preview (Option B): task-first home and concise answers with "Show details". */
+.hero.homeB{text-align:left;padding:1.4rem 1rem .6rem;max-width:720px;margin:0 auto}
+.hero.homeB h1{font-size:1.9rem;line-height:1.15;margin:0 0 .35rem;color:#fff}
+.homeLead{margin:.2rem 0 1rem;color:#c9d8e4;font-size:.98rem;line-height:1.45}
+.situationList{display:flex;flex-direction:column;gap:.6rem;margin-bottom:1rem}
+.situationBtn{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;text-align:left;padding:.85rem 1rem;min-height:64px;background:#071d2f;border:1px solid #e2b54e;border-radius:14px;color:#fff;cursor:pointer}
+.situationBtn span{display:flex;flex-direction:column;gap:.15rem}
+.situationBtn b{font-size:1.02rem}
+.situationBtn small{color:#afc2d0;font-size:.82rem;line-height:1.35}
+.situationBtn svg{flex:none;width:20px;height:20px;color:#e2b54e}
+.hero.homeB .ask{margin:.4rem 0 .6rem}
+.homeFine{margin:.4rem 0 0;font-size:.82rem;color:#9fb3c2}
+.linkButton{background:none;border:0;padding:0;color:#e2b54e;text-decoration:underline;font:inherit;cursor:pointer}
+.ansDetailsToggle{align-self:flex-start;margin:.6rem 0 .2rem;padding:.55rem .9rem;min-height:44px;background:transparent;border:1px solid #e2b54e;border-radius:10px;color:#e2b54e;font-weight:600;cursor:pointer}
+@media(max-width:480px){.hero.homeB{padding:1rem .75rem .4rem}.hero.homeB h1{font-size:1.65rem}}
+html[data-theme="light"] .hero.homeB h1{color:#102033}
+html[data-theme="light"] .homeLead,html[data-theme="light"] .homeFine{color:#3b4d5c}
+html[data-theme="light"] .situationBtn{background:#fff;color:#102033}
+html[data-theme="light"] .situationBtn small{color:#4a5c6b}
+@media(max-width:480px){.hero.homeB .ask input{flex:1 1 55%;width:auto}.hero.homeB .ask button{flex:none}}
+/* One menu, reachable at the top: the header button opens the same drawer; the lower bar only shows "← Home" inside a screen. */
+.headerMenu{padding:.5rem .8rem;min-height:40px;background:#071d2f;border:1px solid #315171;border-radius:10px;color:#f3f8fc;font-weight:600;cursor:pointer}
+.approvedBar:not(:has(button:nth-child(2))){display:none}
+@media(max-width:480px){.brand div{white-space:nowrap;font-size:11.5px;letter-spacing:.04em}.brand{gap:8px}.headerMenu{padding:.45rem .6rem;font-size:.9rem}.headerActions>button{font-size:.9rem;padding:.45rem .7rem}}
+@media(max-width:480px){.headerActions>button{white-space:nowrap}.headerActions{flex:none}}

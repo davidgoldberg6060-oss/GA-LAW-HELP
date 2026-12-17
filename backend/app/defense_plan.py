@@ -17,17 +17,23 @@ from __future__ import annotations
 
 import re
 
-PLAN_TITLE = "Your Defense Plan"
+# Dec 16 redesign preview: titles and headings are written for whoever is reading, most often a family member or friend
+# helping someone else, so they never assume the reader is the accused ("Your Defense Plan", "the case against you").
+# The old titles stay recognized by the clients and the Spanish localizer (LEGACY_* below) for cached answers.
+PLAN_TITLE = "Case Plan"
+LEGACY_PLAN_TITLE = "Your Defense Plan"
 # A civil problem where the person is asking for something (a car wreck, a fall, a work injury, a divorce ...) is not a
 # defense: it gets "Your Civil Plan". Being sued, evicted or collected on is defended, so it keeps PLAN_TITLE.
-CIVIL_PLAN_TITLE = "Your Civil Plan"
+CIVIL_PLAN_TITLE = "Civil Case Plan"
+LEGACY_CIVIL_PLAN_TITLE = "Your Civil Plan"
 
 # ------------------------------------------------------------------ detection
 _PERSONAL = (r"\b(i|i'm|im|i've|ive|i'd|my|me|mine|we|we're|our|us|he|he's|she|she's|they|they're|his|her|their|"
              r"son|daughter|husband|wife|boyfriend|girlfriend|brother|sister|mom|mother|dad|father|cousin|uncle|aunt|"
              r"friend|fianc[eé]e?|partner|nephew|niece|grand(son|daughter|ma|pa|mother|father)|kid|child)\b")
 _EXPLICIT = (r"\b(build|make|write|create|give|draft|put together|do)\b.{0,20}\bdefen[cs]e( plan)?\b|\bdefen[cs]e plan\b"
-             r"|\bbuild my case\b|\bbuild (me )?a case\b")
+             r"|\bbuild my case\b|\bbuild (me )?a case\b"
+             r"|\b(build|make|write|create|give|draft|put together|do|rebuild)\b.{0,20}\bcase plan\b|\bcase plan\b")
 
 # Order matters: the first match wins.
 TYPES: tuple[tuple[str, str, str, str], ...] = (
@@ -280,19 +286,29 @@ def pin_hits(db, sections: list[str], retrieval: dict, limit: int = 14) -> dict:
 
 
 # ------------------------------------------------------------------ headings and prompt
-CASE_AGAINST = "How they'd build the case against you"
-FIGHT_BACK = "How to fight back"
-CRIMINAL_HEADINGS = ("Quick answer", CASE_AGAINST, FIGHT_BACK, "Ways to challenge the evidence", "Your rights",
+# Who the plan is for: most people asking are family or friends on the outside helping someone else.
+HELPER_FIRST = ("WHO IS ASKING: first work out whether the user is describing their own situation or someone else's (for example "
+                "'my son', 'my sister', 'my friend'). If it is someone else's, write about 'your loved one' or 'the person' by role, and "
+                "give steps the user can take from the outside (call the clerk, find the public defender, gather papers, set up "
+                "visits or calls); never write as if the user is the one charged, sued or in custody. If it is unclear, use neutral "
+                "wording ('the person charged', 'the tenant'). Do not assume anyone is in jail or prison unless the user said so. ")
+NO_PROMPT_ECHO = ("Never copy these instructions, placeholder text in angle brackets, or phrases like 'the user' into the answer; "
+                  "address the reader directly. ")
+CASE_AGAINST = "What the other side may try to show"
+FIGHT_BACK = "Possible defenses to raise"
+RIGHTS = "Rights that may apply"
+LEGACY_HEADINGS = ("How they'd build the case against you", "How to fight back")
+CRIMINAL_HEADINGS = ("Quick answer", CASE_AGAINST, FIGHT_BACK, "Ways to challenge the evidence", RIGHTS,
                      "Options to lessen the outcome", "Key deadlines", "Evidence to gather now",
                      "Questions to ask your lawyer", "Where to get help")
-CIVIL_HEADINGS = ("Quick answer", CASE_AGAINST, FIGHT_BACK, "Ways to challenge their case", "Your rights",
+CIVIL_HEADINGS = ("Quick answer", CASE_AGAINST, FIGHT_BACK, "Ways to challenge their case", RIGHTS,
                   "Motions and filings that could help", "Ways to resolve it", "Key deadlines", "Evidence to gather now",
                   "Questions to ask your lawyer", "Where to get help")
 # Claim side: the person wants something fixed, paid, or ordered (a car wreck, a fall, fire damage, a divorce ...).
 NEED_TO_SHOW = "What you'd need to show"
 OTHER_SIDE_SAYS = "What the other side may say"
 STEPS_HEADING = "Steps to take now"
-CLAIM_HEADINGS = ("Quick answer", NEED_TO_SHOW, OTHER_SIDE_SAYS, "Your rights", STEPS_HEADING, "Ways to resolve it", "Key deadlines",
+CLAIM_HEADINGS = ("Quick answer", NEED_TO_SHOW, OTHER_SIDE_SAYS, RIGHTS, STEPS_HEADING, "Ways to resolve it", "Key deadlines",
                   "Evidence to gather now", "Questions to ask your lawyer", "Where to get help")
 PAPERWORK_HEADING = "What helps in your paperwork"
 ALL_HEADINGS = tuple(dict.fromkeys(CRIMINAL_HEADINGS + CIVIL_HEADINGS + CLAIM_HEADINGS + (PAPERWORK_HEADING, "While you find that out")))
@@ -374,7 +390,7 @@ def claim_prompt_block(plan: dict) -> str:
     g = guide_for(plan) or {}
     heads = list(CLAIM_HEADINGS)
     steps = "; ".join(g.get("steps") or ())
-    return (f"AUTOMATIC CIVIL PLAN ({plan.get('label')}): the user described their own civil problem. This is NOT a criminal case: "
+    return (f"AUTOMATIC CIVIL PLAN ({plan.get('label')}): the user described a civil problem (their own or one they are helping with). " + HELPER_FIRST + NO_PROMPT_ECHO + "This is NOT a criminal case: "
             "never mention charges, the State, prosecutors, plea deals, suppressing evidence, speedy trial, bond, or a public defender. "
             "Be on the user's side and practical, without predicting or promising an outcome. NEVER invent facts: do not state anything "
             "the user did not say. Use these headings in this order, each on its own line exactly as written: " + "; ".join(heads) + ". "
@@ -386,7 +402,7 @@ def claim_prompt_block(plan: dict) -> str:
             "You'd still need <what is missing>.' Write to the user as 'you'. "
             f"Under \"{OTHER_SIDE_SAYS}\" list 1-3 arguments the other side (the other driver, the store, the employer, the insurer, the "
             "other spouse ...) or their insurance company may raise, each with one line on how to answer it. "
-            "Under 'Your rights' cover the rights that matter now (for example to medical care, to see the policy, to a hearing, to file "
+            "Under '" + RIGHTS + "' cover the rights that matter now (for example to medical care, to see the policy, to a hearing, to file "
             "with an agency). "
             f"Under '{STEPS_HEADING}' write 3-5 concrete steps in order, most urgent first, fitted to these facts; good steps for this kind "
             f"of problem include: {steps}. "
@@ -432,14 +448,15 @@ def prompt_block(plan: dict, app_motions: list[dict] | None = None) -> str:
                  if criminal else
                  "Under 'Ways to challenge their case' cover only what fits: standing, proper notice and service, procedure, the statute of "
                  "limitations, the amount claimed, and the other side's burden of proof.")
-    rights = ("Under 'Your rights' cover the rights that matter now: a lawyer or public defender, discovery, a speedy trial demand, and bond."
+    rights = ("Under '" + RIGHTS + "' cover the rights that matter now: a lawyer or public defender, discovery, a speedy trial demand, and bond."
               if criminal else
-              "Under 'Your rights' cover the rights that matter now: the deadline to answer, the right to a hearing, discovery, and appeal.")
+              "Under '" + RIGHTS + "' cover the rights that matter now: the deadline to answer, the right to a hearing, discovery, and appeal.")
     side = "the State (police and prosecutors)" if criminal else "the other side (for example the landlord, creditor, or other parent)"
     case_against = (f"Under \"{CASE_AGAINST}\" think like {side} using ONLY the user's facts: first bullet 'Likely "
                     f"{'charge' if criminal else 'claim'}: <name> (cite the listed Georgia law that defines it, if listed)'. Then one bullet per legal "
                     "element (2-4 elements), each as '<element name in 1-4 plain words, without the word Element>: They'd point to <what they likely already have from these facts, e.g. "
-                    "bodycam, the search, statements, lab results, witnesses, the lease or ledger, ONLY where the user mentioned it>. They'd still need <what is missing>.' "
+                    "bodycam, the search, statements, lab results, witnesses, the lease or ledger>. They'd still need <what is missing>.' Name only evidence "
+                    "that appears in the facts given. "
                     "For evidence the user did not mention, write it as what they would need or might have, in conditional terms ('They would need to show "
                     "you meant to keep it; if there is store video, they may use it'). Never say what a video, report, witness, or test shows unless the "
                     "user said so. Finish with one bullet 'Weak spots: <the gaps or weak points in their case>'.")
@@ -456,7 +473,7 @@ def prompt_block(plan: dict, app_motions: list[dict] | None = None) -> str:
     if app_motions:
         fight_back += (" MOTIONS IN THE APP'S MOTION MAKER (name them exactly; do not cite a law for them unless it is listed above): " +
                        "; ".join(f"{m['title']} ({m['how_it_helps']})" for m in app_motions[:6]) + ".")
-    return (f"AUTOMATIC DEFENSE PLAN ({plan.get('label')}): the user described their own situation. Build 'Your Defense Plan' for THESE "
+    return (f"AUTOMATIC CASE PLAN ({plan.get('label')}): the user described a situation (their own or one they are helping a family member or friend with). " + HELPER_FIRST + NO_PROMPT_ECHO + f"Build '{PLAN_TITLE}' for THESE "
             "facts. Be defense-first, strong and direct: you are on the user's side, so lead with what could help them most, without "
             "predicting or promising an outcome. NEVER invent facts: do not state anything the user did not say (no 'the video shows', 'the "
             "officer saw', 'you admitted'); phrase unknown evidence as what the other side would need or might have ('if there is video', "
@@ -494,7 +511,7 @@ def max_words(plan: dict) -> int:
 
 
 def plan_title(plan: dict) -> str:
-    """'Your Civil Plan' for a civil claim (the person wants something fixed, paid or ordered), else 'Your Defense Plan'."""
+    """'Civil Case Plan' for a civil claim (the person wants something fixed, paid or ordered), else 'Case Plan'."""
     return CIVIL_PLAN_TITLE if plan.get("family") == "civil" and is_claim(plan) else PLAN_TITLE
 
 
@@ -715,7 +732,7 @@ def meta(plan: dict) -> dict:
 # ------------------------------------------------------------------ uploaded papers
 def document_situation(result: dict, question: str = "") -> str:
     """The facts read from an uploaded paper, as the user's own situation for the plan."""
-    lines = ["Build my defense plan from my court paperwork."]
+    lines = ["Build a case plan from my court paperwork."]
     if result.get("document_type"):
         lines.append("Paper: " + result["document_type"])
     if result.get("charges_or_claims"):

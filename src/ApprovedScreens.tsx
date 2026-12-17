@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { HelpLovedOne } from "./HelpLovedOne";
 import { STILL_WORKING_MS, isRetryable } from "./slowAnswer";
 import { SECTION_VISIBLE, isCivilPlanAnswer, isPlanAnswer, structureAnswer, teaser, type AnswerSection, type LawRef } from "./answerSections";
 import { continuityLine, lineId, loadThread, saveThread, type ChatLine } from "./chatThread";
@@ -13,7 +14,6 @@ import {
   courtLinks,
   drawerItems,
   formGroups,
-  homeTiles,
   lawTitles,
   resourceLinks,
   rightsTopics,
@@ -54,10 +54,16 @@ type Props = {
   };
   readPaper?: ReadPaper;
   translatePaper?: TranslatePaper;
+  /** Opens My Case (step-by-step guide) on the page. */
+  onMyCase?: () => void;
+  /** Opens the police-encounter safety tool (recordings live there too). */
+  onPolice?: () => void;
+  /** Funny & Weird Laws, shown from the menu (no longer on the home screen). */
+  funny?: ReactNode;
 };
 
 const AI_FEATURE = "ai_help";
-const BUILD_PREFIX = /^Build my defense plan for this:\s*/i;
+const BUILD_PREFIX = /^Build (?:my defense plan|a case plan) for this:\s*/i;
 const AI_LABEL = "AI Help";
 const browserStore = () => (typeof window !== "undefined" ? window.localStorage : undefined);
 const FEATURE_BY_SCREEN: Partial<Record<ScreenId, "chat" | "case_check" | "motion_maker" | "funny_laws" | "find_legal_help" | "uploads">> = {
@@ -117,9 +123,11 @@ function SectionBlock({ section, onAsk }: { section: AnswerSection; onAsk?: (q: 
   );
 }
 
-/** One answer: a short "Quick answer", then small sections that open on tap. */
-function AnswerBody({ text, laws, onAsk }: { text: string; laws?: LawRef[]; onAsk?: (q: string) => void }) {
+/** One answer: a short "Quick answer" first; the full breakdown stays behind "Show details" until the reader asks for it. */
+export function AnswerBody({ text, laws, onAsk }: { text: string; laws?: LawRef[]; onAsk?: (q: string) => void }) {
   const a = structureAnswer(text, laws);
+  const [details, setDetails] = useState(false);
+  const detailsId = "ans-details-" + useId();
   if (!a.sections.length) return <div className="chatAnswer"><p className="ansQuickText">{a.quick || text}</p></div>;
   return (
     <div className="chatAnswer">
@@ -130,9 +138,14 @@ function AnswerBody({ text, laws, onAsk }: { text: string; laws?: LawRef[]; onAs
           <p className="ansQuickText">{a.quick}</p>
         </div>
       )}
-      <div className="ansSections">
-        {a.sections.map((s) => <SectionBlock key={s.id} section={s} onAsk={onAsk} />)}
-      </div>
+      <button type="button" className="ansDetailsToggle" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails((v) => !v)}>
+        {details ? "Hide details" : "Show details (" + a.sections.length + (a.sections.length === 1 ? " section)" : " sections)")}
+      </button>
+      {details && (
+        <div className="ansSections" id={detailsId}>
+          {a.sections.map((s) => <SectionBlock key={s.id} section={s} onAsk={onAsk} />)}
+        </div>
+      )}
       {a.note && <p className="ansFootnote">{a.note}</p>}
     </div>
   );
@@ -166,15 +179,15 @@ export default function ApprovedScreens(props: Props) {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const title = lawTitles.find((row) => row.number === titleNumber) || lawTitles[0];
 
-  /** The user's own situation for "Build my defense": their latest message that isn't the button itself. */
+  /** The user's own situation for "Build a case plan": their latest message that isn't the button itself. */
   function lastSituation(rows: ChatLine[]): string {
-    const own = rows.filter((r) => r.role === "user").map((r) => r.text.replace(BUILD_PREFIX, "").trim()).filter((t) => t && !/^build my defen[cs]e/i.test(t));
+    const own = rows.filter((r) => r.role === "user").map((r) => r.text.replace(BUILD_PREFIX, "").trim()).filter((t) => t && !/^build (?:my defen[cs]e|a case plan)/i.test(t));
     return own[own.length - 1] || "";
   }
 
   function buildDefense() {
     const situation = lastSituation(chat);
-    void askChat(situation ? "Build my defense plan for this: " + situation : "Build my defense plan");
+    void askChat(situation ? "Build a case plan for this: " + situation : "Build a case plan");
   }
 
   function sendGuestChat() {
@@ -271,6 +284,22 @@ export default function ApprovedScreens(props: Props) {
       props.onAnalysis();
       return;
     }
+    if (id === "mycase") {
+      setPanel("home");
+      setDrawer(false);
+      props.onMyCase?.();
+      return;
+    }
+    if (id === "police") {
+      setDrawer(false);
+      props.onPolice?.();
+      return;
+    }
+    if (id === "delete") {
+      setDrawer(false);
+      window.location.assign("/delete-account");
+      return;
+    }
     if (id === "logout") {
       props.onLogout();
       setDrawer(false);
@@ -305,10 +334,20 @@ export default function ApprovedScreens(props: Props) {
   useEffect(() => {
     function onOpen() { setPanel("feedback"); setDrawer(false); setScreen("feedback"); }
     function onHash() { if (location.hash === "#feedback") onOpen(); }
+    function onOpenScreen(e: Event) {
+      const detail = (e as CustomEvent<{ id: ScreenId; draft?: string }>).detail;
+      if (!detail?.id) return;
+      if (detail.id === "ai" && detail.draft) setQuestion(detail.draft);
+      open(detail.id);
+      if (detail.id === "ai" && detail.draft) setQuestion(detail.draft);
+      requestAnimationFrame(() => document.querySelector(".approvedPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+    window.addEventListener("ga-open-screen", onOpenScreen);
     window.addEventListener("ga-open-feedback", onOpen);
     window.addEventListener("hashchange", onHash);
     onHash();
     return () => {
+      window.removeEventListener("ga-open-screen", onOpenScreen);
       window.removeEventListener("ga-open-feedback", onOpen);
       window.removeEventListener("hashchange", onHash);
     };
@@ -317,33 +356,20 @@ export default function ApprovedScreens(props: Props) {
   return (
     <section className="approvedShell" aria-label="STANDALONE ASSISTANT screens">
       <div className="approvedBar">
-        <button type="button" onClick={() => setDrawer(true)} aria-label="Open menu">Menu</button>
-        <b>STANDALONE ASSISTANT</b>
-        <button type="button" onClick={() => open("laws")}>Laws</button>
+        <button type="button" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}>☰ Menu</button>
+        {panel !== "home" && <button type="button" onClick={() => open("home")}>← Home</button>}
       </div>
       {drawer && (
-        <div className="approvedDrawer" role="dialog" aria-label="Navigation">
-          <button type="button" className="approvedClose" onClick={() => setDrawer(false)}>Close</button>
-          {drawerItems.map((item) => (
+        <div className="approvedDrawer" role="dialog" aria-label="Menu">
+          <button type="button" className="approvedClose" onClick={() => setDrawer(false)}>Close menu</button>
+          {drawerItems.filter((item) => item.id !== "logout" || props.signedIn).map((item) => (
             <button type="button" key={item.id} onClick={() => open(item.id)}>
               {item.label}
-              <small>{item.requiresSignIn ? "Sign in required" : item.hint}</small>
+              <small>{item.requiresSignIn && !props.signedIn ? item.hint + " (sign in)" : item.hint}</small>
             </button>
           ))}
         </div>
       )}
-      <div className="approvedGrid">
-        {homeTiles.map((item) => (
-          <button type="button" key={item.id} className="approvedTile" onClick={() => open(item.id)}>
-            <strong>{item.label}</strong>
-            <span>{item.hint}</span>
-          </button>
-        ))}
-      </div>
-      <button type="button" className="approvedEmergency" onClick={() => open("emergency")}>
-        Emergency Help
-        <small>Important contacts. Call 911 if someone is in danger.</small>
-      </button>
       {askFeedback && panel === "home" && (
         <div className="feedbackPrompt" role="dialog" aria-label="How is the app so far?">
           <span><strong>How's the app so far?</strong><small>A 10-second rating helps us improve. You can skip this.</small></span>
@@ -353,10 +379,6 @@ export default function ApprovedScreens(props: Props) {
           </span>
         </div>
       )}
-      <button type="button" className="feedbackEntry" onClick={() => open("feedback")}>
-        <strong>Help us improve</strong>
-        <small>Send feedback about the app — a bug, the design, or an idea.</small>
-      </button>
       {panel !== "home" && (
         <div className="approvedPanel">
           {panel === "laws" && (
@@ -481,7 +503,7 @@ export default function ApprovedScreens(props: Props) {
                     {line.role === "assistant" && index === chat.length - 1 && !chatBusy && chat.some((r) => r.role === "user") && (
                       <div className="ansActions">
                         <button type="button" className="ansBuild" onClick={buildDefense}>
-                          {isCivilPlanAnswer(line.text) ? "Rebuild my plan" : isPlanAnswer(line.text) ? "Rebuild my defense plan" : "Build my defense"}
+                          {isPlanAnswer(line.text) ? "Rebuild the case plan" : "Build a case plan"}
                         </button>
                         {line.caseStage && props.onOpenCase && (
                           <button type="button" className="ansMaker" onClick={() => props.onOpenCase?.(line.caseStage!, line.situation || lastSituation(chat))}>
@@ -498,7 +520,7 @@ export default function ApprovedScreens(props: Props) {
                             {t("courtroomPrep", lang)}
                           </button>
                         )}
-                        <button type="button" className="ansMaker" onClick={() => downloadPdf(isPlanAnswer(line.text) ? (line.text.split("\n")[0] || "Your plan") : "STANDALONE ASSISTANT answer", line.text, t("notice", lang))}>
+                        <button type="button" className="ansMaker" onClick={() => downloadPdf(isPlanAnswer(line.text) ? (line.text.split("\n")[0] || "Case plan") : "STANDALONE ASSISTANT answer", line.text, t("notice", lang))}>
                           {t("downloadPdf", lang)}
                         </button>
                         {isSupported() && voice !== "off" && (
@@ -573,7 +595,7 @@ export default function ApprovedScreens(props: Props) {
               lang={lang}
               speaking={speaking}
               onSpeakChange={setSpeaking}
-              onDefense={(kind) => { void askChat(kind ? "Build my defense plan for a " + kind + " case" : "Build my defense plan"); open("ai"); }}
+              onDefense={(kind) => { void askChat(kind ? "Build a case plan for a " + kind + " case" : "Build a case plan"); open("ai"); }}
             />
           )}
           {panel === "paper" && (
@@ -583,7 +605,7 @@ export default function ApprovedScreens(props: Props) {
               translatePaper={props.translatePaper}
               onDefense={(result) => {
                 const situation = [result.document_type, result.summary, (result.charges_or_claims || []).join("; ")].filter(Boolean).join(". ");
-                void askChat(situation ? "Build my defense plan for this: " + situation : "Build my defense plan");
+                void askChat(situation ? "Build a case plan for this: " + situation : "Build a case plan");
                 open("ai");
               }}
               onPrep={(kind) => { setPrepType(kind || ""); open("prep"); }}
@@ -593,7 +615,9 @@ export default function ApprovedScreens(props: Props) {
             <>
               <h2>{t("settings", lang)}</h2>
               <p>{props.signedIn ? "Signed in. Private cases remain login-only." : "Guest mode. Sign in only for My Cases and Case Analysis."}</p>
-              <p>Dark mode is {dark ? "on" : "off"}.</p>
+              <div className="settingChoices">
+                <button type="button" className={dark ? "on" : ""} onClick={() => open("dark")}>Dark mode: {dark ? "on" : "off"}</button>
+              </div>
               <div className="settingBlock">
                 <h3>{t("language", lang)}</h3>
                 <p className="muted">{t("languageHint", lang)}</p>
@@ -623,6 +647,23 @@ export default function ApprovedScreens(props: Props) {
           )}
           {panel === "feedback" && <FeedbackForm screen={panel} />}
           {panel === "dark" && <h2>Dark mode {dark ? "on" : "off"}</h2>}
+          {panel === "loved" && (
+            <>
+              <h2>Help a loved one in custody</h2>
+              <p className="muted">Official Georgia links for family and friends on the outside. You always pay on the official or vendor site; this app never takes payments.</p>
+              <HelpLovedOne />
+              <div className="ansActions">
+                <button type="button" className="ansMaker" onClick={() => open("mycase")}>My Case: next steps for their case stage ›</button>
+                <button type="button" className="ansMaker" onClick={() => open("defenders")}>{t("publicDefenders", lang)}</button>
+              </div>
+            </>
+          )}
+          {panel === "funny" && (
+            <>
+              <h2>Funny &amp; Weird Georgia Laws</h2>
+              {props.funny}
+            </>
+          )}
         </div>
       )}
     </section>

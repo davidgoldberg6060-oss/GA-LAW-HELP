@@ -154,7 +154,7 @@ def test_car_wreck_plan_is_civil_with_steps_and_verified_deadline(wired):
     assert "AUTOMATIC CIVIL PLAN (Car wreck injury)" in p and "What you'd need to show" in p and "not a criminal case" in p.lower()
     assert "O.C.G.A. § 9-3-33" in p and "O.C.G.A. § 51-1-6" in p and "17-5-30" not in p
     a = r["analysis"]
-    assert a.startswith("Your Civil Plan: Car wreck injury\n")
+    assert a.startswith("Civil Case Plan: Car wreck injury\n")
     assert "Steps to take now" in a and "police accident report" in a
     assert '"Except as otherwise provided in this article, actions for injuries to the person shall be brought within two years' in a
     assert r["suggested_motions"] == [] and "Motions that could help" not in a and "suppress" not in a.lower()
@@ -212,13 +212,13 @@ def test_unlisted_civil_problem_gets_the_catch_all():
 # ---------------------------------------------------------------- Nov 21 audit: titles and deadlines
 def test_civil_claims_get_your_civil_plan_and_defended_cases_keep_defense_plan():
     claim = dp.plan_for("I was rear-ended at a red light and hurt my neck")
-    assert dp.title_line(claim) == "Your Civil Plan: Car wreck injury"
+    assert dp.title_line(claim) == "Civil Case Plan: Car wreck injury"
     divorce = dp.plan_for("I want a divorce. We have two kids and a house in Gwinnett.")
-    assert dp.title_line(divorce).startswith("Your Civil Plan")
+    assert dp.title_line(divorce).startswith("Civil Case Plan")
     evict = dp.plan_for("My landlord filed a dispossessory because I'm two months behind on rent")
-    assert dp.title_line(evict) == "Your Defense Plan: Eviction"
+    assert dp.title_line(evict) == "Case Plan: Eviction"
     dui = dp.plan_for("I was arrested for DUI last night in Atlanta")
-    assert dp.title_line(dui) == "Your Defense Plan: DUI"
+    assert dp.title_line(dui) == "Case Plan: DUI"
 
 
 def test_work_injury_never_gets_the_20_year_or_wage_limit():

@@ -196,6 +196,16 @@ HEADINGS_ES = {
     "facts or evidence needed": "Hechos o pruebas necesarios",
     "questions to check": "Preguntas para verificar",
     "things you may not know to ask": "Cosas que quizás no sepa preguntar",
+    "what the other side may try to show": "Lo que la otra parte podría intentar demostrar",
+    "possible defenses to raise": "Posibles defensas que plantear",
+    # Group labels inside "How it works in Georgia" (defense_help.py); Dec 16 a Spanish answer still showed these in English.
+    "ways to fight the evidence": "Formas de cuestionar las pruebas",
+    "your rights in court": "Sus derechos en la corte",
+    "rights in court": "Derechos en la corte",
+    "defenses that may apply": "Defensas que pueden aplicar",
+    "ways to lessen the outcome": "Formas de reducir las consecuencias",
+    "what to gather for your lawyer": "Qué reunir para el abogado",
+    # legacy headings (cached answers)
     "how they'd build the case against you": "Cómo armarían el caso en su contra",
     "how to fight back": "Cómo defenderse",
     "your strongest defenses": "Sus mejores defensas",
@@ -214,7 +224,8 @@ HEADINGS_ES = {
     "steps to take now": "Pasos que tomar ahora",
     "laws cited": "Leyes citadas",
 }
-PLAN_TITLES_ES = {"Your Defense Plan": "Su plan de defensa", "Your Civil Plan": "Su plan civil"}
+PLAN_TITLES_ES = {"Case Plan": "Plan del caso", "Civil Case Plan": "Plan del caso civil",
+                  "Your Defense Plan": "Plan del caso", "Your Civil Plan": "Plan del caso civil"}
 PLAN_LABELS_ES = {
     "Probation violation": "Violación de libertad condicional", "After a conviction": "Después de una condena", "DUI": "DUI",
     "Drug possession": "Posesión de drogas", "Traffic ticket": "Multa de tránsito", "Theft or shoplifting": "Robo o hurto en tienda",
@@ -233,11 +244,11 @@ PLAN_LABELS_ES = {
     "Job or wage problem": "Problema de trabajo o salario", "Small claims or lawsuit": "Reclamos menores o demanda",
     "Other civil problem": "Otro problema civil",
 }
-_PLAN_TITLE_LINE = _re.compile(r"^(Your (?:Defense|Civil) Plan)(?:[ \t]*([:—–-])[ \t]*(.+?))?[ \t]*$")
+_PLAN_TITLE_LINE = _re.compile(r"^(Your (?:Defense|Civil) Plan|(?:Civil )?Case Plan)(?:[ \t]*([:—–-])[ \t]*(.+?))?[ \t]*$")
 
 
 def plan_title_es(title: str) -> str:
-    """'Your Defense Plan: Eviction' -> 'Su plan de defensa: Desalojo' (unknown labels stay as they are)."""
+    """'Case Plan: Eviction' -> 'Plan del caso: Desalojo' (unknown labels stay as they are)."""
     m = _PLAN_TITLE_LINE.match(str(title or "").strip())
     if not m:
         return title

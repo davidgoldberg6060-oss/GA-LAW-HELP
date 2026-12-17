@@ -5,7 +5,7 @@ import { Glossary } from './Glossary';
 import React,{FormEvent,useEffect,useRef,useState}from'react';
 import{Scale,Search,FileText,ShieldCheck,MessageSquare,BookOpen,ExternalLink,X,LogOut,UserRound,LoaderCircle,Car,ShieldAlert,Mic,Volume2,LockKeyhole,ChevronRight,Square,Circle,Play,Download,Trash2,HardDrive,MapPin,Phone,Save,ClipboardList,UserPlus,Send,CheckCircle2,Fingerprint,Eye,EyeOff,Upload}from'lucide-react';
 import{aiHelpAsk,guestEncounterReply,guestRightsAndEncounter,type Continuity}from'./guestPublic';
-import ApprovedScreens from './ApprovedScreens';
+import ApprovedScreens,{AnswerBody} from './ApprovedScreens';
 import FunnyGeorgia from './FunnyGeorgia';
 import './approvedScreens.css';
 import {initUsage,trackFeature} from './usage';
@@ -14,6 +14,7 @@ import { getLang, languageInstruction } from './i18n';
 
 import {LawAccordion} from './LawAccordion';
 import MyCase,{detectStageLabel} from './MyCase';
+import {SITUATIONS,type Situation,type ScreenId} from './approvedScreenCatalog';
 /** Every citation object in a Charge/Civil Check result, de-duplicated, for the inline law accordion. */
 function citesOf(r:any):{citation:string;title?:string;source_url?:string}[]{const out=new Map<string,any>();const walk=(v:any)=>{if(!v||typeof v!=='object')return;if(Array.isArray(v)){v.forEach(walk);return}if(typeof v.citation==='string'&&!out.has(v.citation))out.set(v.citation,{citation:v.citation.replace(/\s*\(text as of[^)]*\)/,''),title:v.title,source_url:v.source_url});Object.values(v).forEach(walk)};walk(r);return[...out.values()]}
 const API='https://api-production-60cc.up.railway.app';
@@ -209,7 +210,7 @@ export default function App(){
  const[email,setEmail]=useState('');const[password,setPassword]=useState('');const[showPassword,setShowPassword]=useState(false);const[authError,setAuthError]=useState('');const[authBusy,setAuthBusy]=useState(false);
  const passwordAccepted=password.length>=15&&password.length<=128;
  const[user,setUser]=useState<User|null>(null);const paid=FREE_LAUNCH||!!user&&(user.role==='paid'||user.role==='admin');const[notice,setNotice]=useState('');
- const[tool,setTool]=useState<'avoid'|'police'|'case'|null>(null);const[caseStart,setCaseStart]=useState<{stage:string;situation:string}|null>(null);const[scenario,setScenario]=useState<ScenarioKey>('traffic');
+ const[tool,setTool]=useState<'avoid'|'police'|'case'|null>(null);const[caseStart,setCaseStart]=useState<{stage:string;situation:string}|null>(null);const[showCase,setShowCase]=useState(false);const[scenario,setScenario]=useState<ScenarioKey>('traffic');
  const[transcript,setTranscript]=useState('');const[listening,setListening]=useState(false);const recognitionRef=useRef<any>(null);const[encounterReply,setEncounterReply]=useState('');const[encounterBusy,setEncounterBusy]=useState(false);const encounterTimerRef=useRef<number|null>(null);const[cameraOn,setCameraOn]=useState(false);const cameraVideoRef=useRef<HTMLVideoElement|null>(null);const cameraStreamRef=useRef<MediaStream|null>(null);
  const[recording,setRecording]=useState(false);const[recordings,setRecordings]=useState<LocalRecording[]>([]);
  const[retentionDays,setRetentionDays]=useState<180|365|400>(()=>{const saved=Number(localStorage.getItem('ga_audio_retention_days'));return saved===180||saved===400?saved:365});
@@ -493,6 +494,18 @@ export default function App(){
   const lines=['STANDALONE ASSISTANT — PRIVATE CASE SCREENING','Created: '+new Date().toLocaleString(),'Title: '+caseForm.title,'Case number: '+(caseForm.case_number||'Not entered'),'County: '+(caseForm.county||'Not entered'),'Type: '+caseForm.case_type,'Stage: '+(caseForm.stage||'Not entered'),'','User narrative:',caseForm.narrative||'None entered','','SCREENING LEADS',...findings.flatMap((item,index)=>['',String(index+1)+'. '+item.issue,'Why it may matter: '+item.analysis,'Possible opposing position: '+item.counterargument,'Records and facts needed: '+item.facts_needed,'Status: '+item.confidence]),'','These are issue-screening leads, not legal conclusions or attorney advice. Verify the full record, deadlines, current law, and procedural posture with a licensed lawyer.'];const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='ga-law-help-case-screening-'+new Date().toISOString().slice(0,10)+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
  }
  function openPolice(){setTool('police')}
+ /** Opens a screen inside the menu-driven tool area (ApprovedScreens listens for this). */
+ function openScreen(id:ScreenId,draft?:string){window.dispatchEvent(new CustomEvent('ga-open-screen',{detail:{id,draft}}))}
+ function openMyCase(){setShowCase(true);setTimeout(()=>document.getElementById('my-case')?.scrollIntoView({behavior:'smooth'}),50)}
+ /** Option B home: each situation goes to the existing screen that already handles it. */
+ function pickSituation(id:Situation['id']){
+  /* usage counts: no new feature ids in this preview */
+  if(id==='custody')return openMyCase();
+  if(id==='court')return openScreen('prep');
+  if(id==='civil')return openScreen('ai','Civil problem (eviction, debt or money owed). What happened: ');
+  if(id==='loved')return openScreen('loved');
+  return openScreen('ai');
+ }
  function openRights(next:ScenarioKey=scenario){setScenario(next);setTool('avoid')}
  function startListening(){
   if(recording){setNotice('Stop the local audio recording before starting live transcription.');return}
@@ -527,46 +540,27 @@ export default function App(){
  const authIntro=mode==='login'?'Sign in to continue to your saved cases and tools.':mode==='register'?'One secure account for your cases, incident notes and evidence.':mode==='forgot'?'Enter your email and we will send a secure reset link if an account exists.':'Use 15–128 characters for your new password.';
 
  return <main>
-  <header><div className="brand"><Scale/><div><b>STANDALONE ASSISTANT</b><span>STANDALONE ASSISTANT</span></div></div>
-   <div className="headerActions">{installPrompt&&<button className="installButton" onClick={installApp}>Install app</button>}{user?<div className="account"><span><UserRound size={16}/>{user.email}</span><button onClick={logout} aria-label="Sign out"><LogOut size={17}/> Sign out</button></div>:
+  <header><div className="brand"><Scale/><div><b>STANDALONE ASSISTANT</b><span>Georgia legal information</span></div></div>
+   <div className="headerActions"><button type="button" className="headerMenu" aria-label="Open menu" onClick={()=>document.querySelector<HTMLButtonElement>('.approvedBar button[aria-label="Open menu"]')?.click()}>☰ Menu</button>{installPrompt&&<button className="installButton" onClick={installApp}>Install app</button>}{user?<div className="account"><span><UserRound size={16}/>{user.email}</span><button onClick={logout} aria-label="Sign out"><LogOut size={17}/> Sign out</button></div>:
    <button onClick={()=>setAuthOpen(true)}>Sign in</button>}</div>
   </header>
   {!online&&<div className="offlineBanner" role="status"><ShieldAlert size={16}/><span><b>Offline safety mode</b> — encounter guidance and saved device recordings remain available. AI, sign-in, syncing and case files need internet.</span></div>}
   {notice&&<div className="notice" role="status">{notice}</div>}
-  <section className="hero"><div className="pill"><ShieldCheck size={16}/> Georgia legal research workspace</div><h1>Georgia law.<br/><em>Clearer answers.</em></h1>
-   <p>Learn about Georgia law without creating an account. Sign in only when you want private case tools, saved research, evidence uploads, and syncing.</p>
-   <form className="ask" onSubmit={runResearch}><Search/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Ask about Georgia law…" aria-label="Georgia legal question"/>
-    <button disabled={researching}><Search size={15}/>{researching?<><LoaderCircle className="spin" size={17}/>Checking</>:'Free research'}</button></form>
-   <small>Legal information and research assistance — not a substitute for advice from a licensed attorney.</small>
-  </section>
-  <ApprovedScreens signedIn={!!user} onSignIn={()=>setAuthOpen(true)} onCases={openCaseWorkspace} onAnalysis={openCaseWorkspace} onLogout={logout} onRights={openRights} heroDraft={q} onAsk={(text)=>{if(text.trim())setQ(text);}} askGuest={askAiHelp} chatScreen={chatScreen} readPaper={async(files,opts)=>readPaperAt(API,await chatToken(),files,opts)} translatePaper={async(result)=>translatePaperAt(API,await chatToken(),result)} onOpenCase={(stage,situation)=>{setCaseStart({stage,situation});setTimeout(()=>document.getElementById('my-case')?.scrollIntoView({behavior:'smooth'}),50)}} />
+   <section className="hero homeB" aria-labelledby="whats-happening">
+    <h1 id="whats-happening">What's happening?</h1>
+    <p className="homeLead">Pick the closest one. Free Georgia legal information for you or someone you're helping. No account needed.</p>
+    <div className="situationList">{SITUATIONS.map(s=><button key={s.id} type="button" className="situationBtn" onClick={()=>pickSituation(s.id)}><span><b>{s.label}</b><small>{s.hint}</small></span><ChevronRight aria-hidden="true"/></button>)}</div>
+    <form className="ask" onSubmit={runResearch}><Search/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Or type your question…" aria-label="Georgia legal question"/>
+     <button disabled={researching}>{researching?<><LoaderCircle className="spin" size={17}/>Checking</>:'Free research'}</button></form>
+    <p className="homeFine">Legal information, not legal advice. <button type="button" className="linkButton" onClick={()=>openScreen('emergency')}>Emergency help</button> · In danger, call 911.</p>
+   </section>
+  <ApprovedScreens signedIn={!!user} onSignIn={()=>setAuthOpen(true)} onCases={openCaseWorkspace} onAnalysis={openCaseWorkspace} onLogout={logout} onRights={openRights} heroDraft={q} onAsk={(text)=>{if(text.trim())setQ(text);}} askGuest={askAiHelp} chatScreen={chatScreen} readPaper={async(files,opts)=>readPaperAt(API,await chatToken(),files,opts)} translatePaper={async(result)=>translatePaperAt(API,await chatToken(),result)} onMyCase={openMyCase} onPolice={openPolice} funny={<FunnyGeorgia api={API}/>} onOpenCase={(stage,situation)=>{setShowCase(true);setCaseStart({stage,situation});setTimeout(()=>document.getElementById('my-case')?.scrollIntoView({behavior:'smooth'}),50)}} />
   {(aiAnswer||research)&&<section className="results" id="research-results">
-   {aiAnswer&&<><div className="resultHead"><MessageSquare/><div><span>Ask STANDALONE ASSISTANT</span><h2>AI legal information</h2></div></div><p className="question">“{aiAnswer.question}”</p><div className="aiAnswer" style={{whiteSpace:'pre-wrap'}}>{aiAnswer.answer}</div>{aiAnswer.case_stage&&detectStageLabel(aiAnswer.case_stage)&&<p><button type="button" className="mcRun" onClick={()=>{setCaseStart({stage:aiAnswer.case_stage!,situation:aiAnswer.question});setTimeout(()=>document.getElementById('my-case')?.scrollIntoView({behavior:'smooth'}),50)}}>Open My Case: {detectStageLabel(aiAnswer.case_stage)} ›</button></p>}<Glossary text={aiAnswer.answer} />{CUSTODY.test(aiAnswer.question + ' ' + aiAnswer.answer) && <HelpLovedOne />}<small>{aiAnswer.notice}</small></>}
+   {aiAnswer&&<><div className="resultHead"><MessageSquare/><div><span>Ask STANDALONE ASSISTANT</span><h2>AI legal information</h2></div></div><p className="question">“{aiAnswer.question}”</p><div className="aiAnswer"><AnswerBody text={aiAnswer.answer} onAsk={(text)=>setQ(text)}/></div>{aiAnswer.case_stage&&detectStageLabel(aiAnswer.case_stage)&&<p><button type="button" className="mcRun" onClick={()=>{setShowCase(true);setCaseStart({stage:aiAnswer.case_stage!,situation:aiAnswer.question});setTimeout(()=>document.getElementById('my-case')?.scrollIntoView({behavior:'smooth'}),50)}}>Open My Case: {detectStageLabel(aiAnswer.case_stage)} ›</button></p>}<Glossary text={aiAnswer.answer} />{CUSTODY.test(aiAnswer.question + ' ' + aiAnswer.answer) && <HelpLovedOne />}<small>{aiAnswer.notice}</small></>}
    {research&&<><div className="resultHead" style={{marginTop:'1.5rem'}}><Search/><div><span>Verify and research</span><h2>{research.topic}</h2></div></div><p>{research.guidance}</p>{research.laws&&research.laws.length>0&&<><h3>Laws cited</h3><LawAccordion api={API} items={research.laws}/></>}<div className="sources">{research.resources.map(r=><a key={r.url} href={r.url} target="_blank" rel="noreferrer"><div><b>{r.title}</b><span>{r.official===false?r.kind+' · not a verified current citation':r.kind+' · Official source'}</span></div><ExternalLink size={18}/></a>)}</div><small>{research.notice}</small></>}
   </section>}
-  <section className="homeDashboard" aria-label="Quick legal help">
-   <div className="dashboardHeading"><div><span className="eyebrow">What is happening?</span><h2>Get to the right help fast</h2></div><p>Choose the closest situation. During an encounter, keep your hands visible and operate your phone only when safe and permitted.</p></div>
-   <div className="encounterGrid">
-    <button onClick={()=>{setScenario('traffic');openPolice()}}><Car/><span><b>Traffic Stop</b><small>Calm phrases and safety mode</small></span></button>
-    <button onClick={()=>{setScenario('questioning');openPolice()}}><Mic/><span><b>Being Questioned</b><small>Silence and lawyer request</small></span></button>
-    <button onClick={()=>{setScenario('arrest');openPolice()}}><ShieldAlert/><span><b>Arrested / Detained</b><small>Protect safety and the record</small></span></button>
-    <button onClick={()=>{setScenario('home');openPolice()}}><ShieldCheck/><span><b>Police at My Door</b><small>Warrant and consent guidance</small></span></button>
-    <button onClick={()=>openRights('public')}><UserRound/><span><b>Public Encounter</b><small>Ask if you are free to leave</small></span></button>
-    <button className="emergencyAction" onClick={()=>openRights('witness')}><Phone/><span><b>Emergency Information</b><small>Danger, medical help, witnesses</small></span></button>
-   </div>
-  </section>
-  <section className="cards" aria-label="Your legal tools">
-   <button className="toolCard" onClick={()=>{trackFeature('funny_laws');document.getElementById('law-library')?.scrollIntoView({behavior:'smooth'})}}><FileText/><span><h3>Funny & Myth Checker</h3><p>Free: explore surprising Georgia-law claims and learn how to separate myths from verified law.</p></span><ChevronRight/></button>
-   <button className="toolCard" onClick={()=>{trackFeature('case_check');openCaseWorkspace()}}><MessageSquare/><span><h3>My Cases</h3><p>Create private cases, screen issues, test counterarguments and organize the record.</p></span><ChevronRight/></button>
-   <button className="toolCard" onClick={()=>{trackFeature('uploads');openCaseWorkspace()}}><HardDrive/><span><h3>My Documents</h3><p>Upload, verify and download case documents and preserved evidence.</p></span><ChevronRight/></button>
-   <button className="toolCard" onClick={()=>{setScenario('traffic');openPolice()}}><Play/><span><h3>My Recordings</h3><p>Open legal-encounter recordings stored on this device and protected case copies.</p></span><ChevronRight/></button>
-   <button className="toolCard" onClick={()=>openRights()}><ShieldAlert/><span><h3>Know My Rights</h3><p>Choose a situation and see calm, practical safety steps in plain language.</p></span><ChevronRight/></button>
-   <button className="toolCard premiumCard" onClick={openPolice}><Car/><span><b className="premiumLabel"><ShieldCheck size={13}/> FREE WITH ACCOUNT</b><h3>Help Me Talk to Police</h3><p>Listen, suggest and read respectful responses aloud.</p></span><ChevronRight/></button>
-  </section>
-  <MyCase api={API} initial={caseStart} onCivil={()=>setTool('case')} onAsk={()=>setTool('avoid')}/>
-  <section className="learn" id="law-library"><div className="sectionTitle"><BookOpen/><div><h2>Funny, Weird & Surprising Georgia Law</h2><p>Browse free as a guest: real Georgia laws and court cases that sound made up, each with its citation and source.</p></div></div>
-   <FunnyGeorgia api={API}/></section>
-  {/* No floating Encounter Help button: encounter/safety help is on the home "What is happening?" cards and the menu (Know Your Rights, Emergency Help). */}
+   {showCase&&<MyCase api={API} initial={caseStart} onCivil={()=>setTool('case')} onAsk={()=>openScreen('ai')}/>}
+  {/* Option B: the home shows only "What's happening?"; every other tool (police encounter help, Funny & Weird Laws, saved cases) is in the one Menu. */}
   {tool&&<div className="modalBack" onMouseDown={e=>{if(e.target===e.currentTarget)closeTool()}}><section className="toolModal" role="dialog" aria-modal="true" aria-label={tool==='avoid'?'Avoid trouble':tool==='case'?'Private case assistant':'Help me talk to police'}>
    <button className="close" onClick={closeTool} aria-label="Close"><X/></button>
    {tool==='avoid'?<><ShieldAlert className="modalLogo"/><h2>Avoid Trouble</h2><p>Choose the situation closest to what is happening. Safety comes first; this is general information, not a substitute for a lawyer.</p>

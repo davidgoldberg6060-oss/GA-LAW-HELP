@@ -362,7 +362,7 @@ def _document_defense_plan(result:dict,question:str,db)->dict|None:
             r=grounded_legal_response(_dp.document_situation(result,question),'general',ask_fast,db=db,plan=plan)
     except (RuntimeError,SQLAlchemyError) as exc:
         if isinstance(exc,SQLAlchemyError): db.rollback()
-        return {'status':'unavailable','message':'Your Defense Plan could not be built right now. Tap "Build my defense" to try again.'}
+        return {'status':'unavailable','message':'The case plan could not be built right now. Tap "Build a case plan" to try again.'}
     keep=('analysis','laws_cited','suggested_motions','case_stage','help_resources','follow_ups','follow_up_details','defense_plan','citation_check','deadline_warning')
     out={k:r[k] for k in keep if k in r}
     out['answer']=out.pop('analysis','')
@@ -646,7 +646,7 @@ def translate_document_reading(body:dict, user=Depends(require_paid)):
 def public_plan_pdf(body:dict):
     """Build a clean PDF of a defense plan or answer. The text is not stored."""
     from . import plan_pdf as _pdf
-    title=str(body.get('title') or 'Your Defense Plan')[:200]
+    title=str(body.get('title') or 'Case Plan')[:200]
     text_body=str(body.get('text') or body.get('answer') or '').strip()
     if not text_body:
         raise HTTPException(400, 'There is nothing to put in the PDF yet.')
@@ -665,6 +665,13 @@ def privacy_policy_page():
 @app.get('/privacy.md', include_in_schema=False)
 def privacy_policy_markdown():
     return PlainTextResponse(PRIVACY_POLICY_MD, media_type='text/markdown; charset=utf-8')
+
+DELETE_ACCOUNT_PAGE = (_Path(__file__).with_name('delete_account_page.html')).read_text(encoding='utf-8')
+
+@app.get('/delete-account', include_in_schema=False, response_class=HTMLResponse)
+def delete_account_page():
+    """Google Play "delete your data" web resource: how to delete anonymous device data or an account, without reinstalling."""
+    return HTMLResponse(DELETE_ACCOUNT_PAGE)
 
 @app.post('/me/delete')
 def delete_my_account(body: schemas.AccountDeleteRequest, user=Depends(current_user), db: Session=Depends(get_db)):

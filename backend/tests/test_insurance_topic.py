@@ -1,5 +1,5 @@
 """Nov 21 live check: "The other driver's insurance company keeps calling me ... recorded statement" was titled
-"Your Civil Plan: Protective order" because "keeps calling" matched the harassment pattern."""
+"Civil Case Plan: Protective order" because "keeps calling" matched the harassment pattern."""
 import pytest
 
 from app import civil_guide as cg
@@ -27,7 +27,7 @@ def test_insurance_questions_get_the_insurance_topic(q):
     assert "protective_order" not in [c["key"] for c in cg.detect_all(q)]
     plan = dp.plan_for(q)
     if plan:
-        assert dp.title_line(plan) == "Your Civil Plan: Insurance claim problem"
+        assert dp.title_line(plan) == "Civil Case Plan: Insurance claim problem"
 
 
 @pytest.mark.parametrize("q", PROTECTIVE)
@@ -38,7 +38,7 @@ def test_harassment_by_a_person_still_gets_a_protective_order(q):
 def test_the_live_question_is_titled_insurance():
     q = INSURANCE[0]
     plan = dp.plan_for(q)
-    assert plan and dp.title_line(plan) == "Your Civil Plan: Insurance claim problem"
+    assert plan and dp.title_line(plan) == "Civil Case Plan: Insurance claim problem"
 
 
 def test_plain_car_wreck_stays_a_car_wreck():

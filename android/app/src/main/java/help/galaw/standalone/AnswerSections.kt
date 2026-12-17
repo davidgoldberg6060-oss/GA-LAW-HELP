@@ -24,12 +24,14 @@ object AnswerSections {
         "facts to confirm", "legal issues", "the other side's arguments", "your side's arguments", "possible motions",
         "next steps", "your situation", "rights that may apply", "what police can do", "what police can't do",
         "your options", "the issue", "facts or evidence needed", "questions to check",
-        // "Your Defense Plan"
+        // "Case Plan" (Dec 2026 neutral headings; the older ones stay for saved answers)
+        "what the other side may try to show", "possible defenses to raise",
+        // Legacy "Your Defense Plan"
         "how they'd build the case against you", "how to fight back", "what you'd need to show", "what the other side may say", "steps to take now", "your strongest defenses", "ways to challenge the evidence",
         "ways to challenge their case", "options to lessen the outcome", "ways to resolve it", "motions and filings that could help",
         "key deadlines", "evidence to gather now", "what helps in your paperwork", "while you find that out", "things you may not know to ask", "charge or claim", "important dates", "case number", "court", "what could help in this paper", "what you can do next", "traducción al español", "explicación en palabras sencillas", "cargo o demanda", "fechas importantes", "número de caso", "tribunal", "qué puede hacer ahora", "preguntas para su abogado", "original en inglés (el que cuenta en la corte)", "lo que podría ayudar en este papel")
     /** First line of an automatic plan, English or Spanish ("Su plan de defensa: Desalojo"). */
-    val PLAN_LINE = Regex("^(Your (?:Defense|Civil) Plan|Su plan (?:de defensa|civil))(?:\\s*[:—–-]\\s*(.+))?$")
+    val PLAN_LINE = Regex("^((?:Civil )?Case Plan|Your (?:Defense|Civil) Plan|Plan del caso(?: civil)?|Su plan (?:de defensa|civil))(?:\\s*[:—–-]\\s*(.+))?$")
     /** Spanish answers get Spanish headings from the server (backend/app/language.py HEADINGS_ES). */
     private val SPANISH = mapOf(
         "respuesta corta" to "short answer",
@@ -77,7 +79,9 @@ object AnswerSections {
         "lo que tendría que demostrar" to "what you'd need to show",
         "lo que podría decir la otra parte" to "what the other side may say",
         "pasos que tomar ahora" to "steps to take now",
-        "leyes citadas" to "laws cited")
+        "leyes citadas" to "laws cited",
+        "lo que la otra parte podría intentar demostrar" to "what the other side may try to show",
+        "posibles defensas que plantear" to "possible defenses to raise")
     /** The English heading a (possibly Spanish) heading stands for, lower-case. */
     fun canonical(title: String): String { val t = title.trim().trimEnd(':').trim().lowercase(); return SPANISH[t] ?: t }
     private val RENAME = mapOf(
@@ -93,7 +97,8 @@ object AnswerSections {
     fun kindOf(title: String): String {
         val t = canonical(title)
         return when {
-            t.startsWith("how they") -> "case"; t.startsWith("how to fight back") -> "fight"
+            t.startsWith("how they") || t == "what the other side may try to show" -> "case"
+            t.startsWith("how to fight back") || t == "possible defenses to raise" -> "fight"
             t.startsWith("things you may not know") -> "ask"
             "motion" in t -> "motions"; t.startsWith("questions") -> "questions"; t.startsWith("deadlines") || t == "key deadlines" -> "deadlines"
             t == "laws cited" -> "laws"; t.startsWith("where to get help") -> "help"; else -> "info"

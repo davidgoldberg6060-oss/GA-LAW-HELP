@@ -33,7 +33,7 @@ export function wrapLines(text: string, width = 88): string[] {
 }
 
 export function planText(title: string, body: string, notice: string): string {
-  let text = [HEADER, SUBHEADER, title.trim() || "Your Defense Plan", "", (body || "").trim()].join("\n").trim();
+  let text = [HEADER, SUBHEADER, title.trim() || "Case Plan", "", (body || "").trim()].join("\n").trim();
   if (notice && !text.includes(notice)) text += "\n\n" + notice;
   text += "\nThis document is for personal use. It is not a court filing.\n";
   return text;

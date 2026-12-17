@@ -1,4 +1,4 @@
-"""Automatic "Your Defense Plan": built for a user's own situation (typed or uploaded), clarifying questions when
+"""Automatic "Case Plan": built for a user's own situation (typed or uploaded), clarifying questions when
 too vague, element-by-element case against / how to fight back, verified citations only, motion-maker links."""
 import contextlib
 import re
@@ -43,10 +43,10 @@ def wired(monkeypatch):
 
 
 DUI_MODEL = ("Quick answer\nYour strongest angle is the blood test. Ask for the ALS hearing right away.\n\n"
-             "How they'd build the case against you\n- Likely charge: DUI under O.C.G.A. § 40-6-391.\n"
+             "What the other side may try to show\n- Likely charge: DUI under O.C.G.A. § 40-6-391.\n"
              "- Driving: They'd point to the stop and bodycam. They'd still need proof you were driving.\n"
              "- Impairment: They'd point to the blood test. They'd still need a reliable lab result.\n- Weak spots: who drew the blood is unknown.\n\n"
-             "How to fight back\n- Impairment: The State cannot establish impairment because the sample's handling is unproven. Challenge: chain of custody. Motion: Motion to suppress evidence.\n\n"
+             "Possible defenses to raise\n- Impairment: The State cannot establish impairment because the sample's handling is unproven. Challenge: chain of custody. Motion: Motion to suppress evidence.\n\n"
              "Ways to challenge the evidence\n- Illegal stop: ask what the officer saw.\n\nYour rights\n- A lawyer or public defender.\n\n"
              "Options to lessen the outcome\n- First Offender (O.C.G.A. § 42-8-60) may apply if you have no felony.\n\n"
              "Key deadlines\n- Check your paperwork for the license deadline.\n\nEvidence to gather now\n- Hospital records.\n\n"
@@ -97,7 +97,7 @@ def test_clarify_answer_needs_no_model_call(wired):
     r = ask("I got arrested last night what do I do", "should not be used", prompts)
     assert prompts == []
     assert r["defense_plan"]["status"] == "needs_details" and len(r["defense_plan"]["questions"]) == 2
-    assert r["analysis"].startswith("Your Defense Plan\n\nQuick answer\n") and "What is the charge?" in r["analysis"]
+    assert r["analysis"].startswith("Case Plan\n\nQuick answer\n") and "What is the charge?" in r["analysis"]
     assert "Note: This is legal information, not legal advice." in r["analysis"] and r["follow_ups"] and r["authorities"] == []
 
 
@@ -105,33 +105,33 @@ def test_dui_plan_prompt_and_answer(wired):
     prompts = []
     r = ask("I got pulled over and arrested for DUI, they took my blood at the hospital", DUI_MODEL, prompts)
     p = prompts[0]
-    assert "AUTOMATIC DEFENSE PLAN (DUI)" in p and "How they'd build the case against you" in p and "How to fight back" in p
+    assert "AUTOMATIC CASE PLAN (DUI)" in p and "What the other side may try to show" in p and "Possible defenses to raise" in p
     assert "The State cannot establish" in p and "They'd still need" in p and "Weak spots" in p
     assert "MOTIONS IN THE APP'S MOTION MAKER" in p and "Motion to suppress" in p
     for sec in ("40-6-391", "40-6-392", "40-5-67.1", "17-5-30"):
         assert f"O.C.G.A. § {sec}" in p
     a = r["analysis"]
-    assert a.startswith("Your Defense Plan: DUI\n\nQuick answer\n")
-    order = [a.index(h) for h in ("Quick answer", "How they'd build the case against you", "How to fight back", "Your rights",
+    assert a.startswith("Case Plan: DUI\n\nQuick answer\n")
+    order = [a.index(h) for h in ("Quick answer", "What the other side may try to show", "Possible defenses to raise", "Your rights",
                                   "Motions that could help", "Options to lessen the outcome", "Questions to ask your lawyer", "Where to get help")]
     assert order == sorted(order)
-    assert r["defense_plan"] == {"status": "built", "case_type": "dui", "label": "DUI", "family": "criminal", "title": "Your Defense Plan: DUI"}
+    assert r["defense_plan"] == {"status": "built", "case_type": "dui", "label": "DUI", "family": "criminal", "title": "Case Plan: DUI"}
     assert r["suggested_motions"] and r["case_stage"] and any(m["draftable"] for m in r["suggested_motions"])
-    assert "how_they_d_build_the_case_against_you" in r["sections"] and "how_to_fight_back" in r["sections"]
+    assert "what_the_other_side_may_try_to_show" in r["sections"] and "possible_defenses_to_raise" in r["sections"]
     assert r["citation_check"] == "passed" and "license suspension within 30 days" in r["follow_ups"][0] and r["follow_up_details"][0]["why"] and hi_head in r["analysis"]
     assert a.rstrip().splitlines()[-1].startswith("Note: This is legal information, not legal advice.")
 
 
 def test_civil_plan_has_civil_headings_and_no_criminal_motions(wired):
     prompts = []
-    model = ("Quick answer\nPay or tender the rent if you can.\n\nHow they'd build the case against you\n- Likely claim: dispossessory for nonpayment.\n\n"
-             "How to fight back\n- Demand: The landlord cannot show a proper demand for possession because none was made. Challenge: notice. Motion: Answer.\n\n"
+    model = ("Quick answer\nPay or tender the rent if you can.\n\nWhat the other side may try to show\n- Likely claim: dispossessory for nonpayment.\n\n"
+             "Possible defenses to raise\n- Demand: The landlord cannot show a proper demand for possession because none was made. Challenge: notice. Motion: Answer.\n\n"
              "Ways to challenge their case\n- Service of the summons (O.C.G.A. § 44-7-51).\n\nQuestions to ask your lawyer\n- Can I pay into court?\n\nWhere to get help\n- x")
     r = ask("My landlord filed a dispossessory because I'm two months behind on rent", model, prompts)
     assert "Ways to challenge their case" in prompts[0] and "Motions and filings that could help" in prompts[0] and "the landlord" in prompts[0]
     assert "O.C.G.A. § 44-7-52" in prompts[0]  # tender of rent as a defense, from the law database
     assert r["suggested_motions"] == [] and "case_stage" not in r and "Motions that could help" not in r["analysis"]
-    assert r["analysis"].startswith("Your Defense Plan: Eviction") and r["defense_plan"]["family"] == "civil"
+    assert r["analysis"].startswith("Case Plan: Eviction") and r["defense_plan"]["family"] == "civil"
 
 
 def test_build_my_defense_uses_earlier_facts():
@@ -145,7 +145,7 @@ def test_one_unverified_citation_drops_that_line_without_a_second_call(wired):
     bad = DUI_MODEL.replace("O.C.G.A. § 42-8-60", "O.C.G.A. § 99-9-99")
     r = ask("I got pulled over and arrested for DUI, they took my blood at the hospital", bad, prompts)
     assert len(prompts) == 1  # no second full model call (it used to push answers past 60 s)
-    assert r["citation_check"] == "passed" and "99-9-99" not in r["analysis"] and "How to fight back" in r["analysis"]
+    assert r["citation_check"] == "passed" and "99-9-99" not in r["analysis"] and "Possible defenses to raise" in r["analysis"]
 
 
 def _mostly_bad(text):
@@ -176,7 +176,7 @@ def test_retry_success_keeps_the_plan(wired):
     answers = iter([DUI_MODEL.replace("O.C.G.A. § 42-8-60", "O.C.G.A. § 99-9-99"), DUI_MODEL])
     r = service.grounded_legal_response("I got a DUI after a blood test", "general",
                                         lambda p: prompts.append(p) or next(answers), db=FakeDB())
-    assert r["citation_check"] == "passed" and "How to fight back" in r["analysis"]
+    assert r["citation_check"] == "passed" and "Possible defenses to raise" in r["analysis"]
 
 
 def test_cache_key_bumped_so_old_answers_are_not_served():
@@ -213,8 +213,8 @@ def test_paper_type_detection():
 def test_paper_plan_uses_facts_and_flags(wired):
     prompts = []
     plan = dp.document_plan(TRAFFIC_PAPER)
-    model = ("Quick answer\nThe radar proof is missing.\n\nHow they'd build the case against you\n- Likely charge: speeding (O.C.G.A. § 40-6-181).\n\n"
-             "How to fight back\n- Speed: The State cannot establish the speed because the radar calibration is not shown. Challenge: radar records. Motion: Discovery.\n\n"
+    model = ("Quick answer\nThe radar proof is missing.\n\nWhat the other side may try to show\n- Likely charge: speeding (O.C.G.A. § 40-6-181).\n\n"
+             "Possible defenses to raise\n- Speed: The State cannot establish the speed because the radar calibration is not shown. Challenge: radar records. Motion: Discovery.\n\n"
              "What helps in your paperwork\n- The radar unit is not listed.\n\nQuestions to ask your lawyer\n- Can points be reduced?\n\nWhere to get help\n- x")
     r = service.grounded_legal_response(dp.document_situation(TRAFFIC_PAPER), "general", lambda p: prompts.append(p) or model, db=FakeDB(), plan=plan)
     p = prompts[0]
@@ -245,7 +245,7 @@ def test_documents_read_attaches_plan(monkeypatch, wired):
     prompts = []
     monkeypatch.setattr(main, "ask_fast", lambda p: prompts.append(p) or DUI_MODEL.replace("DUI", "speeding"))
     out = main._document_defense_plan(TRAFFIC_PAPER, "", FakeDB())
-    assert out["status"] == "built" and out["answer"].startswith("Your Defense Plan: Traffic ticket")
+    assert out["status"] == "built" and out["answer"].startswith("Case Plan: Traffic ticket")
     assert out["defense_plan"]["source"] == "document" and prompts
 
 
@@ -256,7 +256,7 @@ def test_documents_read_plan_failure_never_breaks_the_read(monkeypatch, wired):
         raise RuntimeError("down")
     monkeypatch.setattr(main, "ask_fast", boom)
     out = main._document_defense_plan(EVICTION_PAPER, "", FakeDB())
-    assert out["status"] == "unavailable" and "Build my defense" in out["message"]
+    assert out["status"] == "unavailable" and "Build a case plan" in out["message"]
 
 
 # --- Quality guards (no invented facts, motions that fit the charge, deadline check before the Note) ---
@@ -286,7 +286,7 @@ def test_fit_motions_keeps_them_when_the_facts_support_them():
 
 def test_scrub_removes_unfit_options_and_invented_video():
     shop = {"case_type": "theft", "family": "criminal", "facts": "charged with shoplifting a $120 jacket at Walmart"}
-    text = ("How to fight back\n• Concealment: The State cannot prove concealment because the video shows you held the item. Challenge: x. Motion: Motion to suppress evidence.\n"
+    text = ("Possible defenses to raise\n• Concealment: The State cannot prove concealment because the video shows you held the item. Challenge: x. Motion: Motion to suppress evidence.\n"
             "• Delay: Motion to dismiss for violation of the constitutional speedy-trial right.\n\nOptions to lessen the outcome\n"
             "• Ask about an accountability court.\n• First Offender treatment.")
     out = dp.scrub(shop, text)
