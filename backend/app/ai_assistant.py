@@ -337,10 +337,13 @@ def _try_model(key: str, call):
 # Now: one overall budget per request, every call capped by the time left, and for chat answers a "hedged" second
 # model starts if the first hasn't answered after a few seconds (first good answer wins).
 FAST_BUDGET_SECONDS = float(os.getenv("AI_FAST_CHAIN_BUDGET_SECONDS", "38"))
-QUALITY_BUDGET_SECONDS = float(os.getenv("AI_CHAIN_BUDGET_SECONDS", "50"))
+QUALITY_BUDGET_SECONDS = float(os.getenv("AI_CHAIN_BUDGET_SECONDS", "45"))
 FAST_MODEL_TIMEOUT_SECONDS = float(os.getenv("AI_FAST_MODEL_TIMEOUT_SECONDS", "15"))
-QUALITY_MODEL_TIMEOUT_SECONDS = float(os.getenv("AI_QUALITY_MODEL_TIMEOUT_SECONDS", "30"))
+QUALITY_MODEL_TIMEOUT_SECONDS = float(os.getenv("AI_QUALITY_MODEL_TIMEOUT_SECONDS", "22"))
 HEDGE_AFTER_SECONDS = float(os.getenv("AI_HEDGE_AFTER_SECONDS", "7"))
+# Dec 16: Charge Check / Civil Case Check ran one model at a time (no hedge), so one slow model cost up to 30 s. Checks now
+# hedge too: a second model (on another provider) starts if the first hasn't answered after this many seconds.
+CHECK_HEDGE_AFTER_SECONDS = float(os.getenv("AI_CHECK_HEDGE_AFTER_SECONDS", "12"))
 MAX_IN_FLIGHT = max(1, int(os.getenv("AI_MAX_IN_FLIGHT", "2")))
 MIN_CALL_SECONDS = 4.0
 
@@ -369,14 +372,27 @@ def time_left() -> float | None:
 
 
 def _candidates(question: str, speed: str | None, kind: str):
-    """(key, call(timeout)) in priority order: Gemini chain, free compatible providers, then xAI/OpenAI."""
+    """(key, call(timeout)) in priority order: free priority providers (Groq), the Gemini chain, the other free compatible
+    providers, then xAI/OpenAI only when AI_ALLOW_PAID_FALLBACK=1 (off by default: the app runs on free models only)."""
     gemini = _gemini_provider()
+    compat = ai_models.compat_providers()
+    priority = ai_models.priority_providers()
+    first = sorted((p for p in compat if p["name"] in priority), key=lambda p: priority.index(p["name"]))
+    later = [p for p in compat if p["name"] not in priority]
+
+    def compat_calls(providers):
+        for provider in providers:
+            for model in provider["models"]:
+                yield provider["name"] + ":" + model, (lambda t, p=provider, m=model: _ask_compat(p, m, question, speed, timeout_cap=t))
+
+    # Free priority providers (Groq by default) first, then the Gemini chain, then the other free providers.
+    yield from compat_calls(first)
     if gemini["api_key"]:
         for model in ai_models.gemini_chain(kind):
             yield "gemini:" + model, (lambda t, m=model: _ask_gemini(gemini, question, speed, model_override=m, timeout_cap=t))
-    for provider in ai_models.compat_providers():
-        for model in provider["models"]:
-            yield provider["name"] + ":" + model, (lambda t, p=provider, m=model: _ask_compat(p, m, question, speed, timeout_cap=t))
+    yield from compat_calls(later)
+    if os.getenv("AI_ALLOW_PAID_FALLBACK", "0").strip() != "1":
+        return
     for provider in [p for p in _providers() if p["name"] != "gemini"]:
         model = _request_profile(question, provider["default_model"])["model"]
         yield provider["name"] + ":" + model, (lambda t, p=provider: _ask_responses_api(p, question, timeout_cap=t))
@@ -454,8 +470,8 @@ def ask_openai(question: str, speed: str | None = None) -> str:
     """Free-model rotation: Gemini chain (fastest-first for chat, quality-first for checks), then any
     OpenAI-compatible free providers with keys set, then xAI/OpenAI. Cooling-down models are skipped.
 
-    One overall budget (fast ~38 s, quality ~50 s, never past the request budget), each call capped by the time left,
-    and chat answers hedge: a second model starts in parallel if the first is slow."""
+    One overall budget (fast ~38 s, quality ~45 s, never past the request budget), each call capped by the time left,
+    and every answer hedges: a second model starts in parallel if the first is slow (chat after ~7 s, checks after ~12 s)."""
     started = time.monotonic()
     kind = _chain_kind(question, speed)
     fast = kind == "chat"
@@ -470,7 +486,7 @@ def ask_openai(question: str, speed: str | None = None) -> str:
         raise RuntimeError("AI service is not configured")
     key, result = _run_chain(_candidates(question, speed, kind), started + budget,
                              FAST_MODEL_TIMEOUT_SECONDS if fast else QUALITY_MODEL_TIMEOUT_SECONDS,
-                             HEDGE_AFTER_SECONDS if fast else None, MAX_IN_FLIGHT if fast else 1)
+                             HEDGE_AFTER_SECONDS if fast else CHECK_HEDGE_AFTER_SECONDS, MAX_IN_FLIGHT)
     if key:
         return _answered(key, started, result)
     if isinstance(result, RuntimeError):

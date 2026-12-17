@@ -13,7 +13,16 @@ _META = re.compile(
     r"|\bin-app encounter pack\b|\bstatus metadata\b|\bprecedential status\b|\bcurrency (status )?(is )?unknown"
     r"|\bnot (in|among) the (authorities|sources)\b|\bauthorities (list|provided|supplied)\b"
     r"|\bfactual premise\b|\bcounter-?argument\b|\bneeds? (independent )?verification\b|\bthe provided text\b"
-    r"|\ballegations? that (need|require)|\bALWAYS include\b|\bas its own step\b")
+    r"|\ballegations? that (need|require)|\bALWAYS include\b|\bas its own step\b"
+    # Prompt instructions a model copied into an answer (Dec 16: "... the lease or ledger, ONLY where the user mentioned it.")
+    r"|\bthe user('s)?\b|\bAUTOMATIC (DEFENSE|CASE|CIVIL) PLAN\b|\bthese headings\b|\beach on its own line\b|\bexactly as written\b")
+# A copied instruction clause inside an otherwise good sentence is cut out instead of dropping the sentence.
+_PROMPT_CLAUSE = re.compile(r"(?i),?\s*\(?\bONLY where the (user|reader|person) (mentioned|said|gave) (it|them|so)\b\)?|<[^<>\n]{1,80}>")
+
+
+def strip_prompt_echo(text: str) -> str:
+    """Remove instruction fragments and <placeholders> a model may have copied from the prompt."""
+    return _PROMPT_CLAUSE.sub("", str(text or ""))
 _NOTE_RE = re.compile(r"(?is)\n*\s*(note:\s*)?georgia code text (shown )?is from the (official )?2022 edition.*?(relying on it\.|$)")
 
 
@@ -46,9 +55,10 @@ _KNOWN_HEADINGS = {h.lower() for h in (
     "Facts to confirm", "Legal issues", "The other side's arguments", "Your side's arguments", "Possible motions",
     "Next steps", "Your situation", "Rights that may apply", "What police can do", "What police can't do",
     "Your options", "The issue", "Facts or evidence needed", "Questions to check",
-    # "Your Defense Plan" (defense_plan.py)
+    # "Case Plan" (defense_plan.py)
     "Things you may not know to ask",
-    "Quick answer", "How they'd build the case against you", "How to fight back", "Your strongest defenses", "Ways to challenge the evidence", "Ways to challenge their case",
+    "Quick answer", "What the other side may try to show", "Possible defenses to raise",
+    "How they'd build the case against you", "How to fight back",  # legacy headings (cached answers) "Your strongest defenses", "Ways to challenge the evidence", "Ways to challenge their case",
     "Options to lessen the outcome", "Ways to resolve it", "Motions and filings that could help", "Key deadlines",
     "Evidence to gather now", "What helps in your paperwork", "While you find that out", "Problem with my public defender?",
     # Civil plans where the user has the claim (defense_plan.CLAIM_HEADINGS)
@@ -59,7 +69,7 @@ _INTERNAL_LABEL = re.compile(r"(?i)^(\s*•?\s*)(?:factual premises?|governing a
 
 def clean_answer(text: str, *, add_note: bool = False, max_words: int = 420) -> str:
     """Plain text: friendly headings, '•' bullets, no markdown, no meta language, note once."""
-    raw = _NOTE_RE.sub("", str(text or ""))
+    raw = _NOTE_RE.sub("", strip_prompt_echo(text))
     out: list[str] = []
     skip_section = False
     headings: set[str] = set()

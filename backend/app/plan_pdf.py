@@ -49,7 +49,7 @@ def build_text(title: str, body: str, language: str = "en") -> str:
     parts = [
         HEADER,
         SUBHEADER,
-        title.strip() or "Your Defense Plan",
+        title.strip() or "Case Plan",
         "",
         (body or "").strip(),
     ]

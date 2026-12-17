@@ -68,7 +68,7 @@ const STRINGS: Record<string, { en: string; es: string }> = {
     es: "Puede agregar otro lote de hasta 10 páginas a este mismo caso, o empezar un caso nuevo.",
   },
   removePage: { en: "Remove", es: "Quitar" },
-  buildDefense: { en: "Build my defense", es: "Armar mi defensa" },
+  buildDefense: { en: "Build a case plan", es: "Armar un plan del caso" },
   sharePdf: { en: "Share as PDF", es: "Compartir como PDF" },
   downloadPdf: { en: "Download PDF", es: "Descargar PDF" },
   readAloud: { en: "Read aloud", es: "Leer en voz alta" },

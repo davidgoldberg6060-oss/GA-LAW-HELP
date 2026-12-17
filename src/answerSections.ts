@@ -24,7 +24,9 @@ const TOP_HEADINGS = new Set([
   "facts to confirm", "legal issues", "the other side's arguments", "your side's arguments", "possible motions",
   "next steps", "your situation", "rights that may apply", "what police can do", "what police can't do",
   "your options", "the issue", "facts or evidence needed", "questions to check",
-  // "Your Defense Plan"
+  // "Case Plan" (Dec 2026 neutral headings; the older ones below stay for saved answers)
+  "what the other side may try to show", "possible defenses to raise",
+  // Legacy "Your Defense Plan"
   "how they'd build the case against you", "how to fight back", "what you'd need to show", "what the other side may say", "steps to take now", "your strongest defenses", "ways to challenge the evidence",
   "ways to challenge their case", "options to lessen the outcome", "ways to resolve it", "motions and filings that could help",
   "key deadlines", "evidence to gather now", "what helps in your paperwork", "while you find that out", "things you may not know to ask",
@@ -82,6 +84,8 @@ const SPANISH_HEADINGS: Record<string, string> = {
   "lo que podría decir la otra parte": "what the other side may say",
   "pasos que tomar ahora": "steps to take now",
   "leyes citadas": "laws cited",
+  "lo que la otra parte podría intentar demostrar": "what the other side may try to show",
+  "posibles defensas que plantear": "possible defenses to raise",
 };
 /** The English heading a (possibly Spanish) heading stands for, lower-case. */
 export function canonicalHeading(title: string): string {
@@ -89,11 +93,11 @@ export function canonicalHeading(title: string): string {
   return SPANISH_HEADINGS[t] || t;
 }
 /** First line of an automatic Defense Plan answer (English, or Spanish: "Su plan de defensa: Desalojo"). */
-export const PLAN_LINE = /^(Your (?:Defense|Civil) Plan|Su plan (?:de defensa|civil))(?:\s*[:—–-]\s*(.+))?$/;
+export const PLAN_LINE = /^((?:Civil )?Case Plan|Your (?:Defense|Civil) Plan|Plan del caso(?: civil)?|Su plan (?:de defensa|civil))(?:\s*[:—–-]\s*(.+))?$/;
 /** True when an answer starts with an automatic plan title ("Your Defense Plan: DUI", "Su plan civil: Divorcio"). */
-export const isPlanAnswer = (text: string): boolean => /^(?:Your (?:Defense|Civil) Plan|Su plan (?:de defensa|civil)):/.test(text);
+export const isPlanAnswer = (text: string): boolean => /^(?:(?:Civil )?Case Plan|Your (?:Defense|Civil) Plan|Plan del caso(?: civil)?|Su plan (?:de defensa|civil)):/.test(text);
 /** True for a civil-claim plan ("Your Civil Plan: …" or "Su plan civil: …"). */
-export const isCivilPlanAnswer = (text: string): boolean => /^(?:Your Civil Plan|Su plan civil):/.test(text);
+export const isCivilPlanAnswer = (text: string): boolean => /^(?:Civil Case Plan|Your Civil Plan|Plan del caso civil|Su plan civil):/.test(text);
 const RENAME: Record<string, string> = {
   "how it works in georgia": "How it works",
   "challenging the evidence": "Ways to fight the evidence",
@@ -109,8 +113,8 @@ const SIDE_NOTE = /^(tap\s+["“]?open my case|a lawyer should decide|providers 
 
 function kindOf(title: string): SectionKind {
   const t = canonicalHeading(title);
-  if (t.startsWith("how they")) return "case";
-  if (t.startsWith("how to fight back")) return "fight";
+  if (t.startsWith("how they") || t === "what the other side may try to show") return "case";
+  if (t.startsWith("how to fight back") || t === "possible defenses to raise") return "fight";
   if (t.startsWith("things you may not know")) return "ask";
   if (t.includes("motion")) return "motions";
   if (t.startsWith("questions")) return "questions";
